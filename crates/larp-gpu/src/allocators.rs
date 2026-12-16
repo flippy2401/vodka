@@ -217,10 +217,13 @@ fn lock(pooled: &Pooled) -> std::sync::MutexGuard<'_, State> {
 }
 
 /// The resets an allocator is released after under Wine (module comment):
-/// some fifteen seconds of frames at 40 a second. Long enough that making
+/// some eight seconds of frames at 40 a second. Long enough that making
 /// allocators and growing their command buffers again is no cost a frame
 /// shows, short enough that what a heavy list left in them does not add up.
-const RETIRE_AFTER_WINE: u32 = 600;
+/// With each thread keeping its own allocators more of them are alive at
+/// once than with one shared stack, so they are let go sooner: at 600 a
+/// 16 GB Radeon at 5120x1440 sat near its budget, at 300 it did not.
+const RETIRE_AFTER_WINE: u32 = 300;
 
 fn retirement_limit(asked: Option<&str>, wine: bool) -> u32 {
     asked.and_then(|s| s.trim().parse().ok()).unwrap_or(if wine { RETIRE_AFTER_WINE } else { 0 })
@@ -318,10 +321,10 @@ mod tests {
     #[test]
     fn retirement_defaults_to_wine_and_respects_explicit_limits() {
         assert_eq!(retirement_limit(None, false), 0);
-        assert_eq!(retirement_limit(None, true), 600);
+        assert_eq!(retirement_limit(None, true), RETIRE_AFTER_WINE);
         assert_eq!(retirement_limit(Some(" 0 "), true), 0);
         assert_eq!(retirement_limit(Some("12"), false), 12);
-        assert_eq!(retirement_limit(Some("invalid"), true), 600);
+        assert_eq!(retirement_limit(Some("invalid"), true), RETIRE_AFTER_WINE);
     }
 
     #[test]
